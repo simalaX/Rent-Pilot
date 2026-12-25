@@ -1,7 +1,13 @@
 import Link from "next/link";
+import { LEGAL_CONTACT_EMAIL } from "@/components/legal-layout";
 
-// Replace with a real support address before launch.
-const SUPPORT_EMAIL = "support@example.com";
+// Replace each URL with your real account before launch.
+const SOCIALS = [
+  { label: "X", href: "https://x.com/yourhandle" },
+  { label: "Discord", href: "https://discord.gg/yourinvite" },
+  { label: "Instagram", href: "https://instagram.com/yourhandle" },
+  { label: "YouTube", href: "https://youtube.com/@yourchannel" },
+];
 
 const FEATURES = [
   {
@@ -52,6 +58,8 @@ const FAQS = [
   },
 ];
 
+type Tone = "paid" | "partial" | "overdue";
+
 // Example data only. Labelled as a sample wherever it is shown.
 const SAMPLE_ROWS: { tenant: string; unit: string; detail: string; status: string; tone: Tone }[] = [
   { tenant: "Tenant A", unit: "A12", detail: "Paid in full", status: "Paid", tone: "paid" },
@@ -59,14 +67,53 @@ const SAMPLE_ROWS: { tenant: string; unit: string; detail: string; status: strin
   { tenant: "Tenant C", unit: "C07", detail: "KES 18,500 overdue", status: "Overdue", tone: "overdue" },
 ];
 
-type Tone = "paid" | "partial" | "overdue";
-
 // Each badge carries a text label as well as a colour, so status is clear without relying on colour alone.
 const STATUS_STYLES: Record<Tone, string> = {
   paid: "bg-emerald-50 text-emerald-800 ring-emerald-200",
   partial: "bg-amber-50 text-amber-900 ring-amber-200",
   overdue: "bg-red-50 text-red-800 ring-red-200",
 };
+
+const STROKE = {
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+} as const;
+
+function SocialIcon({ name }: { name: string }) {
+  const base = { width: 18, height: 18, viewBox: "0 0 24 24", "aria-hidden": true };
+  switch (name) {
+    case "X":
+      return (
+        <svg {...base} fill="currentColor">
+          <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z" />
+        </svg>
+      );
+    case "Instagram":
+      return (
+        <svg {...base} {...STROKE}>
+          <rect x="3" y="3" width="18" height="18" rx="5" />
+          <circle cx="12" cy="12" r="4" />
+          <circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" />
+        </svg>
+      );
+    case "YouTube":
+      return (
+        <svg {...base} {...STROKE}>
+          <rect x="2" y="5" width="20" height="14" rx="4" />
+          <path d="M10 9.5v5l4.5-2.5z" fill="currentColor" />
+        </svg>
+      );
+    default:
+      return (
+        <svg {...base} {...STROKE}>
+          <path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-4 3v-3H6a2 2 0 0 1-2-2Z" />
+        </svg>
+      );
+  }
+}
 
 function Logo() {
   return (
@@ -253,23 +300,39 @@ export default function Home() {
             <p className="font-semibold text-slate-950">RentPilot</p>
             <p className="mt-1 text-sm text-slate-500">Property management made clearer.</p>
           </div>
-          <nav className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-slate-600" aria-label="Footer">
-            <Link href="/login" className="hover:text-slate-950">
-              Sign in
-            </Link>
-            <Link href="/login?mode=signup" className="hover:text-slate-950">
-              Create account
-            </Link>
-            <Link href="/privacy" className="hover:text-slate-950">
-              Privacy
-            </Link>
-            <Link href="/terms" className="hover:text-slate-950">
-              Terms
-            </Link>
-            <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-slate-950">
-              Contact
-            </a>
-          </nav>
+          <div className="flex flex-col gap-4 sm:items-end">
+            <nav className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-slate-600" aria-label="Footer">
+              <Link href="/login" className="hover:text-slate-950">
+                Sign in
+              </Link>
+              <Link href="/login?mode=signup" className="hover:text-slate-950">
+                Create account
+              </Link>
+              <Link href="/privacy" className="hover:text-slate-950">
+                Privacy
+              </Link>
+              <Link href="/terms" className="hover:text-slate-950">
+                Terms
+              </Link>
+              <a href={`mailto:${LEGAL_CONTACT_EMAIL}`} className="hover:text-slate-950">
+                Contact
+              </a>
+            </nav>
+            <div className="flex items-center gap-2">
+              {SOCIALS.map((social) => (
+                <a
+                  key={social.label}
+                  href={social.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`RentPilot on ${social.label}`}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-950"
+                >
+                  <SocialIcon name={social.label} />
+                </a>
+              ))}
+            </div>
+          </div>
         </div>
       </footer>
     </main>
