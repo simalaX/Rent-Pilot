@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -12,22 +12,25 @@ import {
   CircleDollarSign,
   LayoutDashboard,
   LogOut,
-  ReceiptText,
+  Settings,
   Users,
   WalletCards,
 } from "lucide-react";
 
 const NAV = [
-  { href: "/overview", label: "Overview", icon: LayoutDashboard },
-  { href: "/invoices", label: "Rent & Payments", icon: WalletCards },
-  { href: "/customers", label: "Tenants", icon: Users },
-  { href: "/collections", label: "Overdue Rent", icon: CircleDollarSign },
-  { href: "/reports", label: "Reports", icon: BarChart3 },
+  { href: "/overview", label: "Overview", icon: LayoutDashboard, ownerOnly: false },
+  { href: "/invoices", label: "Rent & Payments", icon: WalletCards, ownerOnly: false },
+  { href: "/customers", label: "Tenants", icon: Users, ownerOnly: false },
+  { href: "/collections", label: "Overdue Rent", icon: CircleDollarSign, ownerOnly: false },
+  { href: "/reports", label: "Reports", icon: BarChart3, ownerOnly: false },
+  { href: "/settings", label: "Settings", icon: Settings, ownerOnly: true },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { active } = useBusiness();
+  const items = NAV.filter((item) => !item.ownerOnly || active?.role === "owner");
 
   async function signOut() {
     await api("/auth/logout", { method: "POST" });
@@ -47,24 +50,24 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
         <nav className="space-y-1">
-        {NAV.map((item) => {
-          const isActive = pathname === item.href;
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-                isActive
-                  ? "bg-emerald-500 text-navy-950 shadow-sm"
-                  : "text-slate-300 hover:bg-navy-900 hover:text-white"
-              }`}
-            >
-              <Icon size={18} strokeWidth={isActive ? 2.4 : 2} />
-              {item.label}
-            </Link>
-          );
-        })}
+          {items.map((item) => {
+            const isActive = pathname === item.href;
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                  isActive
+                    ? "bg-emerald-500 text-navy-950 shadow-sm"
+                    : "text-slate-300 hover:bg-navy-900 hover:text-white"
+                }`}
+              >
+                <Icon size={18} strokeWidth={isActive ? 2.4 : 2} />
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
         <button
           onClick={() => void signOut()}
@@ -91,7 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
       <nav className="fixed inset-x-3 bottom-3 z-50 flex items-center justify-around rounded-2xl border border-slate-200 bg-white/95 px-1 py-2 shadow-xl backdrop-blur lg:hidden">
-        {NAV.slice(0, 5).map((item) => {
+        {items.slice(0, 5).map((item) => {
           const isActive = pathname === item.href;
           const Icon = item.icon;
           return (
@@ -103,7 +106,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               }`}
             >
               <Icon size={17} />
-              <span className="truncate">{item.label === "Rent & Payments" ? "Payments" : item.label === "Overdue Rent" ? "Overdue" : item.label}</span>
+              <span className="truncate">
+                {item.label === "Rent & Payments" ? "Payments" : item.label === "Overdue Rent" ? "Overdue" : item.label}
+              </span>
             </Link>
           );
         })}

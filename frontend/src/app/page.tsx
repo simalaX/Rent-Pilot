@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { LEGAL_CONTACT_EMAIL } from "@/components/legal-layout";
 
 // Replace each URL with your real account before launch.
@@ -148,7 +148,7 @@ function ProductPreview() {
           <li key={row.unit} className="flex items-center justify-between gap-3 py-3">
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-slate-900">
-                {row.tenant} <span className="font-normal text-slate-500">· {row.unit}</span>
+                {row.tenant} <span className="font-normal text-slate-500">Â· {row.unit}</span>
               </p>
               <p className="text-xs text-slate-500">{row.detail}</p>
             </div>
@@ -175,7 +175,7 @@ function Summary({ label, value }: { label: string; value: string }) {
 
 export default function Home() {
   return (
-    <main className="min-h-screen overflow-hidden bg-white">
+    <main className="min-h-screen overflow-hidden bg-emerald-50/50">
       <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-6 py-5 lg:px-10">
         <Logo />
         <nav className="flex items-center gap-3" aria-label="Account">
@@ -244,7 +244,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="how-it-works" className="scroll-mt-6 border-t border-slate-200 bg-slate-50">
+      <section id="how-it-works" className="scroll-mt-6 border-t border-slate-200 bg-white">
         <div className="mx-auto max-w-7xl px-6 py-20 lg:px-10">
           <p className="text-sm font-semibold text-emerald-700">How it works</p>
           <h2 className="mt-2 max-w-2xl text-3xl font-semibold tracking-tight text-slate-950">
