@@ -1,4 +1,4 @@
-import uuid
+﻿import uuid
 from datetime import date, datetime, timezone
 
 from sqlalchemy import (
@@ -20,6 +20,10 @@ from app.db import Base
 # Invoice statuses that count as open receivables and accept payments.
 OPEN_STATUSES = ("sent", "partially_paid")
 
+# Rent charges are invoices with charge_type "rent" and a billing_period. This predicate scopes the
+# one-charge-per-tenant-per-month rule to rent only.
+RENT_PERIOD_WHERE = "charge_type = 'rent' AND billing_period IS NOT NULL"
+
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
@@ -31,6 +35,10 @@ class Business(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(200))
     default_currency: Mapped[str] = mapped_column(String(3), default="KES")
+    # Collection details shown to tenants. The tenant's account code is the account number.
+    paybill_number: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    till_number: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    payment_account_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -43,7 +51,25 @@ class BusinessMember(Base):
         Uuid, ForeignKey("businesses.id", ondelete="CASCADE"), index=True
     )
     user_id: Mapped[str] = mapped_column(String(64), index=True)
-    role: Mapped[str] = mapped_column(String(20), default="owner")
+    role: Mapped[str] = mapped_column(String(20), default="owner")  # owner | manager
+
+
+class BusinessInvite(Base):
+    """A single-use invitation to join a business. Only a keyed hash of the token is stored."""
+
+    __tablename__ = "business_invites"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    business_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("businesses.id", ondelete="CASCADE"), index=True
+    )
+    email: Mapped[str] = mapped_column(String(320), index=True)
+    role: Mapped[str] = mapped_column(String(20), default="manager")
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class User(Base):
@@ -68,7 +94,7 @@ class PasswordResetToken(Base):
 
 
 class Customer(Base):
-    """A tenant or customer. When the rent fields are set, the customer has a rent account and is billed monthly."""
+    """A tenant. Tenants with rent fields set are billed monthly. Removing a tenant archives them."""
 
     __tablename__ = "customers"
     __table_args__ = (
@@ -80,6 +106,11 @@ class Customer(Base):
             "rent_due_day IS NULL OR rent_due_day BETWEEN 1 AND 31",
             name="ck_customer_rent_due_day",
         ),
+        CheckConstraint(
+            "deposit_minor IS NULL OR deposit_minor >= 0",
+            name="ck_customer_deposit_nonnegative",
+        ),
+        Index("uq_customer_account_code", "business_id", "account_code", unique=True),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -87,18 +118,18 @@ class Customer(Base):
         Uuid, ForeignKey("businesses.id", ondelete="CASCADE"), index=True
     )
     name: Mapped[str] = mapped_column(String(200))
+    phone: Mapped[str | None] = mapped_column(String(20), nullable=True)  # E.164, e.g. +254712345678
     email: Mapped[str | None] = mapped_column(String(320), nullable=True)
     country: Mapped[str | None] = mapped_column(String(2), nullable=True)
-    unit_label: Mapped[str | None] = mapped_column(String(64), nullable=True)  # e.g. "A12"
+    unit_label: Mapped[str | None] = mapped_column(String(64), nullable=True)  # house number, e.g. "A12"
+    # Permanent code the tenant types as the account number on Paybill, e.g. "A12-4821".
+    account_code: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    deposit_minor: Mapped[int | None] = mapped_column(Integer, nullable=True)
     monthly_rent_minor: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rent_currency: Mapped[str | None] = mapped_column(String(3), nullable=True)
-    rent_due_day: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 1-31, clamped to month length
+    rent_due_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-
-
-# Rent charges are invoices with charge_type "rent" and a billing_period. This predicate scopes the
-# one-charge-per-tenant-per-month rule to rent only, so other charge types are unaffected.
-RENT_PERIOD_WHERE = "charge_type = 'rent' AND billing_period IS NOT NULL"
 
 
 class Invoice(Base):
@@ -118,6 +149,7 @@ class Invoice(Base):
             sqlite_where=text(RENT_PERIOD_WHERE),
             postgresql_where=text(RENT_PERIOD_WHERE),
         ),
+        Index("uq_invoice_share_token", "share_token_hash", unique=True),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -133,9 +165,12 @@ class Invoice(Base):
     paid_minor: Mapped[int] = mapped_column(Integer, default=0)
     due_date: Mapped[date] = mapped_column(Date)
     status: Mapped[str] = mapped_column(String(20), default="draft")
-    # "general" for ad-hoc invoices, "rent" for monthly rent charges.
+    # "general", "deposit" or "rent"
     charge_type: Mapped[str] = mapped_column(String(20), default="general", server_default="general")
     billing_period: Mapped[str | None] = mapped_column(String(7), nullable=True)  # "YYYY-MM"
+    # Shareable payment link. Only a keyed hash of the token is stored; each new share replaces it.
+    share_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    share_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Manual collection priority set by a business user; null means the rules decide.
     priority_override: Mapped[str | None] = mapped_column(String(10), nullable=True)
     priority_override_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)

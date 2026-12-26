@@ -1,4 +1,4 @@
-"""Rules-based collection priority. The output is a set of explicit rules, not a prediction of whether a customer will pay.
+﻿"""Rules-based collection priority. The output is a set of explicit rules, not a prediction of whether a customer will pay.
 
 Rules, from most to least severe:
 - More than 90 days overdue: critical.
@@ -78,6 +78,7 @@ async def build_queue(session: AsyncSession, business_id: uuid.UUID, today: date
             .where(
                 Invoice.business_id == business_id,
                 Invoice.status.in_(OPEN_STATUSES),
+                Customer.archived_at.is_(None),
                 (Invoice.amount_minor - Invoice.paid_minor) > 0,
             )
         )
@@ -135,3 +136,4 @@ async def build_queue(session: AsyncSession, business_id: uuid.UUID, today: date
         )
     )
     return items
+

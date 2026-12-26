@@ -1,4 +1,4 @@
-import csv
+﻿import csv
 import io
 from datetime import date, timedelta
 
@@ -79,7 +79,7 @@ def test_open_invoices_csv_exports_formatted_amounts_and_days_overdue(client, ow
 def test_csv_export_neutralises_spreadsheet_formulas(client, owner):
     customer = client.post(
         f"{base(owner)}/customers",
-        json={"name": "=HYPERLINK(\"http://evil.example\")"},
+        json={"name": "=HYPERLINK(\"http://evil.example\")", "phone": "0700000001", "unit_label": "Z2"},
         headers=owner["headers"],
     ).json()
     make_sent_invoice(client, owner, amount=500, customer_id=customer["id"], reference="FORMULA-1")
@@ -94,3 +94,4 @@ def test_reports_are_isolated_between_businesses(client, owner):
     _, other_headers = make_auth_headers()
     assert client.get(f"{base(owner)}/reports/aging", headers=other_headers).status_code == 404
     assert client.get(f"{base(owner)}/reports/open-invoices.csv", headers=other_headers).status_code == 404
+

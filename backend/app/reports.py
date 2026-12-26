@@ -1,4 +1,4 @@
-import csv
+﻿import csv
 import io
 import uuid
 from collections import defaultdict
@@ -42,6 +42,7 @@ async def load_open_rows(session: AsyncSession, business_id: uuid.UUID) -> list[
         .where(
             Invoice.business_id == business_id,
             Invoice.status.in_(OPEN_STATUSES),
+            Customer.archived_at.is_(None),
             (Invoice.amount_minor - Invoice.paid_minor) > 0,
         )
         .order_by(Invoice.due_date, Invoice.reference)
@@ -101,3 +102,4 @@ def open_invoices_csv(rows: list[dict], today: date) -> str:
             ]
         )
     return buffer.getvalue()
+

@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+﻿from datetime import date, timedelta
 
 from tests.conftest import make_auth_headers
 
@@ -88,7 +88,7 @@ def test_invoice_cannot_reference_customer_from_another_business(client, owner):
     ).json()
     other_customer = client.post(
         f"/api/v1/businesses/{other_business['id']}/customers",
-        json={"name": "Their Customer"},
+        json={"name": "Their Customer", "phone": "0700000000", "unit_label": "Z1"},
         headers=other_headers,
     ).json()
 
@@ -216,3 +216,4 @@ def test_invoice_balance_is_amount_minus_paid(client, owner):
     assert created["amount_minor"] == 7500
     assert created["paid_minor"] == 0
     assert created["balance_minor"] == 7500
+

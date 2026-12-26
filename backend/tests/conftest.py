@@ -1,4 +1,4 @@
-import os
+﻿import os
 import tempfile
 import time
 import uuid
@@ -7,9 +7,12 @@ from datetime import date, timedelta
 # Must be set before the app modules are imported, because settings load at import time.
 _TMP_DIR = tempfile.mkdtemp(prefix="veyro-tests-")
 TEST_JWT_SECRET = "test-secret-that-is-long-enough-for-hs256-0123456789"
+TEST_AUDIENCE = "rentpilot"
+TEST_ISSUER = "rentpilot-api"
 PAYSTACK_SECRET = "sk_test_local_only_not_a_real_key"
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_TMP_DIR}/test.db"
 os.environ["JWT_SECRET_KEY"] = TEST_JWT_SECRET
+os.environ["JWT_AUDIENCE"] = TEST_AUDIENCE
 os.environ["PAYSTACK_SECRET_KEY"] = PAYSTACK_SECRET
 os.environ["AUTO_CREATE_TABLES"] = "true"
 
@@ -20,14 +23,27 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.main import app  # noqa: E402
 
 
-def make_auth_headers(user_id: str | None = None, *, expired: bool = False, audience: str = "authenticated"):
-    """Return (user_id, headers) for a RentPilot access token."""
+def tenant_payload(name: str = "Jane Client", **overrides) -> dict:
+    """The minimum valid tenant. Every tenant needs a mobile number and house number."""
+    payload = {"name": name, "phone": "0712345678", "unit_label": "A12"}
+    payload.update(overrides)
+    return payload
+
+
+def make_auth_headers(
+    user_id: str | None = None,
+    *,
+    expired: bool = False,
+    audience: str = TEST_AUDIENCE,
+    issuer: str = TEST_ISSUER,
+):
+    """Return (user_id, headers) for a token signed the way the API expects."""
     user_id = user_id or str(uuid.uuid4())
     now = int(time.time())
     claims = {
         "sub": user_id,
         "aud": audience,
-        "iss": "rentpilot-api",
+        "iss": issuer,
         "iat": now,
         "exp": now - 60 if expired else now + 3600,
     }
@@ -44,12 +60,12 @@ def client():
 
 @pytest.fixture
 def owner(client):
-    """A fresh user with one business and one customer."""
+    """A fresh user with one business and one tenant."""
     _, headers = make_auth_headers()
     business = client.post("/api/v1/businesses", json={"name": "Acme Studio"}, headers=headers).json()
     customer = client.post(
         f"/api/v1/businesses/{business['id']}/customers",
-        json={"name": "Jane Client", "email": "jane@example.com", "country": "KE"},
+        json=tenant_payload("Jane Client", email="jane@example.com", country="KE"),
         headers=headers,
     ).json()
     return {"headers": headers, "business_id": business["id"], "customer_id": customer["id"]}

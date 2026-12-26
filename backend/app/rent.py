@@ -1,4 +1,4 @@
-"""Rent ledger: monthly rent charges for tenants who have a rent account.
+﻿"""Rent ledger: monthly rent charges for tenants who have a rent account.
 
 A rent charge is an Invoice with charge_type "rent" and a billing_period such as "2027-01".
 The partial unique index on invoices stops the same tenant being billed twice for one month.
@@ -67,7 +67,7 @@ async def generate_rent_charges(
     year, month = parse_billing_period(billing_period)
 
     customers = (
-        await session.scalars(select(Customer).where(Customer.business_id == business_id))
+        await session.scalars(select(Customer).where(Customer.business_id == business_id, Customer.archived_at.is_(None)))
     ).all()
 
     already_billed = set(
